@@ -1,139 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<title>EasyChat</title>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<style>
-body{
-  margin:0;
-  font-family:Arial, sans-serif;
-  background:#ece5dd;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  height:100vh;
-}
-#app{
-  width:360px;
-  height:600px;
-  background:#fff;
-  display:flex;
-  flex-direction:column;
-  border-radius:12px;
-  overflow:hidden;
-  box-shadow:0 4px 10px rgba(0,0,0,.2);
-}
-header{
-  background:#075e54;
-  color:#fff;
-  padding:10px;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-}
-header span{
-  font-size:14px;
-}
-header button{
-  background:#d9534f;
-  border:none;
-  color:#fff;
-  padding:5px 8px;
-  border-radius:6px;
-  cursor:pointer;
-  font-size:12px;
-}
-#chat{
-  flex:1;
-  padding:10px;
-  overflow-y:auto;
-  background:#e5ddd5;
-}
-.msg{
-  background:#dcf8c6;
-  padding:8px 10px;
-  border-radius:8px;
-  margin-bottom:6px;
-  width:fit-content;
-  max-width:80%;
-  word-wrap:break-word;
-}
-footer{
-  display:flex;
-  padding:8px;
-  background:#f0f0f0;
-}
-input{
-  flex:1;
-  padding:10px;
-  border-radius:20px;
-  border:1px solid #ccc;
-  outline:none;
-}
-button.send{
-  margin-left:6px;
-  border:none;
-  background:#25d366;
-  color:#fff;
-  padding:10px 14px;
-  border-radius:50%;
-  cursor:pointer;
-}
-#roomBox{
-  position:fixed;
-  inset:0;
-  background:#075e54;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  color:#fff;
-}
-#roomBox div{
-  background:#fff;
-  color:#000;
-  padding:20px;
-  border-radius:10px;
-  text-align:center;
-}
-#roomBox input{
-  width:100%;
-  margin-top:10px;
-}
-</style>
-</head>
-
-<body>
-
-<!-- ROOM -->
-<div id="roomBox">
-  <div>
-    <h3>Masukkan Kode Room</h3>
-    <input id="roomInput" placeholder="contoh: 1234">
-    <br><br>
-    <button onclick="enterRoom()">Masuk</button>
-  </div>
-</div>
-
-<!-- APP -->
-<div id="app" style="display:none">
-  <header>
-    <span id="roomName"></span>
-    <button onclick="clearChat()">Hapus</button>
-  </header>
-
-  <div id="chat"></div>
-
-  <footer>
-    <input id="msg" placeholder="Ketik pesan...">
-    <button class="send" onclick="send()">➤</button>
-  </footer>
-</div>
-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getDatabase, ref, push, onChildAdded, remove }
+import { getDatabase, ref, push, onChildAdded, remove, off }
 from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
 const app = initializeApp({
@@ -142,41 +9,51 @@ const app = initializeApp({
 });
 
 const db = getDatabase(app);
+
 let chatRef = null;
+let unsubscribe = null;
 
 window.enterRoom = () => {
   const room = roomInput.value.trim();
-  if(!room) return alert("Isi kode room");
+  if (!room) return alert("Isi kode room");
+
   roomBox.style.display = "none";
   appDiv.style.display = "flex";
   roomName.textContent = "Room: " + room;
-  chatRef = ref(db, "rooms/" + room);
   chat.innerHTML = "";
 
+  if (unsubscribe) off(chatRef);
+
+  chatRef = ref(db, "rooms/" + room);
+
   onChildAdded(chatRef, snap => {
-    const d = document.createElement("div");
-    d.className = "msg";
-    d.textContent = snap.val().text;
-    chat.appendChild(d);
+    const data = snap.val();
+    const div = document.createElement("div");
+    div.className = "msg";
+    div.textContent = data.text;
+    chat.appendChild(div);
     chat.scrollTop = chat.scrollHeight;
   });
 };
 
 window.send = () => {
-  if(!msg.value.trim()) return;
-  push(chatRef, { text: msg.value });
-  msg.value="";
+  if (!msg.value.trim()) return;
+  if (!chatRef) return alert("Masuk room dulu");
+
+  push(chatRef, {
+    text: msg.value,
+    time: Date.now()
+  });
+
+  msg.value = "";
 };
 
 window.clearChat = () => {
-  if(confirm("Hapus semua chat di room ini?")){
+  if (confirm("Hapus semua chat di room ini?")) {
     remove(chatRef);
-    chat.innerHTML="";
+    chat.innerHTML = "";
   }
 };
 
 const appDiv = document.getElementById("app");
 </script>
-
-</body>
-</html>
